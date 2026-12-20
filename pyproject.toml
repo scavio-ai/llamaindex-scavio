@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "llama-index-tools-scavio"
-version = "0.3.4"
+version = "0.4.0"
 description = "Scavio real-time search and URL extraction tools (Google, Google News, Reddit, YouTube, Amazon, HEB, Kroger, extract, website map, crawl and batch) for LlamaIndex"
 readme = "README.md"
 requires-python = ">=3.10,<4.0"
@@ -26,7 +26,7 @@ keywords = [
     "serpapi-alternative",
 ]
 dependencies = [
-    "scavio>=0.23.0",
+    "scavio>=0.134.0",
     "llama-index-core>=0.13.0,<0.15",
 ]
 

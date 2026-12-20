@@ -79,9 +79,9 @@ batch = tool_spec.batch_extract(["https://example.com/", "https://hono.dev/docs/
 
 Crawl and batch bill **per successful page** at extract's price for the mode (normal and advanced 1 credit, ultra 2); failed and skipped pages are free, and a job stops cleanly with `stopped_reason: "insufficient_credits"` if the balance runs out. Reading a job is free. Crawl and map obey the site's robots.txt and stay on the start site (subdomains optional); results are kept for 3 days. Plan limits (pages per crawl / active jobs / URLs per batch): Free 10/1/10, PAYG 100/1/50, Project 500/2/100, Bootstrap 2,000/3/500, Startup 5,000/5/1,000, Growth 10,000/10/1,000. Cancellation, webhooks and idempotency keys exist on the [REST API](https://scavio.dev/docs/extract) and in the `scavio` SDK (`client.extract.cancel_crawl(...)`), but are not agent tools here.
 
-## Scope: 9 endpoints, by design
+## Scope: 16 document tools, plus every endpoint through the catalog
 
-`ScavioToolSpec` is a **curated subset** of the Scavio API, not a wrapper around all of it. By default it exposes **9** of Scavio's 195 endpoints (plus the five opt-in map/crawl/batch tools above) — 8 across **4** of its 31 platforms, plus the core `extract` endpoint — the ones that map cleanly onto RAG `Document`s (every function returns `List[Document]`):
+`ScavioToolSpec` is a **curated subset** built for RAG: every function returns `List[Document]`. By default it exposes **16** tools (plus the five opt-in map/crawl/batch tools above):
 
 | Tool | Endpoint | Platform | What it does | Credits |
 |---|---|---|---|---|
@@ -94,26 +94,31 @@ Crawl and batch bill **per successful page** at extract's price for the mode (no
 | `youtube_comments` | `POST /api/v1/youtube/comments` | YouTube | Top-level comments on a video | 1 |
 | `amazon_search` | `POST /api/v1/amazon/search` | Amazon | Product listings | 1 |
 | `extract` | `POST /api/v1/extract` | *(core, not a platform)* | Any URL as Markdown, plain text, or raw HTML | 1 / 1 / 2 by `mode` |
+| `heb_search`, `heb_product`, `heb_stores` | `/api/v1/heb/*` | HEB | Store-priced grocery search, product, stores | 1 each |
+| `kroger_search`, `kroger_product` | `/api/v1/kroger/*` | Kroger | Grocery search and product | 2 each |
+| `decathlon_search`, `decathlon_product` | `/api/v1/decathlon/*` | Decathlon | Sporting goods search and product | 1 each |
 
-Platforms covered here: **Google (2), YouTube (4), Reddit (1), Amazon (1)**, plus `extract`, which belongs to no platform — it reads any URL. Not covered: Walmart, TikTok, TikTok Shop, Instagram, X, LinkedIn, eBay, Target, Home Depot, Zillow, Redfin, Booking, Airbnb, Tripadvisor, Yelp, Indeed, Glassdoor, the App Store, Google Play, SEC, Companies House, G2, Capterra, Google Ads, Meta Ad Library, Threads, Kuaishou, and the other 12 Google verticals (Maps, Shopping, Flights, Hotels, Trends, AI Mode, ...). That is deliberate — this is a document-retrieval tool spec, not an API client — and it stays that way.
+### Every endpoint: agent tools and platform tools
 
-### Reaching the rest of the API
-
-For full coverage — all 195 endpoints across 31 platforms (**Google, YouTube, Amazon, Walmart, Reddit, TikTok, TikTok Shop, Instagram, X, LinkedIn, eBay, Target, Home Depot, Zillow, Redfin, Booking, Airbnb, Tripadvisor, Yelp, Indeed, Glassdoor, App Store, Google Play, SEC, Companies House, G2, Capterra, Google Ads, Meta Ad Library, Threads, Kuaishou**) — point a LlamaIndex agent at the hosted MCP server at `https://mcp.scavio.dev/mcp`, which exposes 191 tools with no install required:
+Two functions reach every Scavio endpoint (2,400+ on 337 platforms) as plain tools returning the API's JSON, from the tool list bundled with the `scavio` package:
 
 ```python
-from llama_index.tools.mcp import BasicMCPClient, McpToolSpec
+from llama_index.core.agent.workflow import FunctionAgent
+from llama_index.llms.openai import OpenAI
+from llama_index.tools.scavio import get_scavio_agent_tools, get_scavio_platform_tools
 
-scavio_mcp = McpToolSpec(
-    client=BasicMCPClient(
-        "https://mcp.scavio.dev/mcp",
-        headers={"x-api-key": "sk_live_..."},
-    )
-)
-tools = await scavio_mcp.to_tool_list_async()
+# Three tools that reach all of them: search_tools, get_tool_details, call_tool.
+# The agent searches for the right endpoint, reads its inputs and calls it.
+agent = FunctionAgent(tools=get_scavio_agent_tools(), llm=OpenAI(model="gpt-5-mini"))
+print(await agent.run("What is Costco charging for regular gas near 98052?"))
+
+# Or every endpoint of a few platforms as its own tool: scavio_costco_gas, ...
+tools = get_scavio_platform_tools(["costco", "walmart"])
 ```
 
-See the [MCP docs](https://scavio.dev/docs/mcp). Or call the `scavio` SDK directly — it is already a dependency here — and wrap whichever endpoints you need.
+Searching and reading a tool's details are free; calling a tool bills that endpoint's credits, stated in its description. An input the API refuses comes back with the tool's schema and is not charged, and errors come back as `{"error": ...}`. Both work with `call` and `acall`. Keep platform lists short: each tool's definition is sent to the model on every turn, which is what the three agent tools avoid.
+
+The hosted MCP server at `https://mcp.scavio.dev/mcp` serves the same catalog with no install; see the [MCP docs](https://scavio.dev/docs/mcp?utm_source=llamaindex&utm_medium=readme).
 
 ## Scavio vs Tavily vs SerpAPI
 
@@ -147,7 +152,7 @@ In `ScavioToolSpec`: Google SERP, Google News, Reddit, YouTube, Amazon search, a
 
 ## Credits
 
-**This package is not flat 1 credit.** Six of the nine tools cost 1, `youtube_search` costs 2, `youtube_transcript` costs **5** — budget for it if you are bulk-ingesting transcripts into an index — and `extract` is priced by the tier you ask for, not per call.
+**This package is not flat 1 credit.** Most tools cost 1, `youtube_search` costs 2, `youtube_transcript` costs **5** — budget for it if you are bulk-ingesting transcripts into an index — and `extract` is priced by the tier you ask for, not per call.
 
 | Tool | Credits |
 |---|---|

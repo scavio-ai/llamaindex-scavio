@@ -232,17 +232,25 @@ CURATED_TOOLS = [
     "youtube_comments",
     "amazon_search",
     "extract",
+    "heb_search",
+    "heb_product",
+    "heb_stores",
+    "kroger_search",
+    "kroger_product",
+    "decathlon_search",
+    "decathlon_product",
 ]
 
 
 def test_surface_is_exactly_nine_tools():
-    """Curated by design: 8 endpoints over Google, Reddit, YouTube, Amazon, plus extract.
+    """Curated by design: 15 endpoints over Google, Reddit, YouTube, Amazon, HEB, Kroger and
+    Decathlon, plus extract. Every other endpoint is reachable through the catalog tools.
 
     Guards the README's counts. A new tool here means the README table, the platform
     counts and the credit table all need updating in the same change.
     """
     assert ScavioToolSpec.spec_functions == CURATED_TOOLS
-    assert len(ScavioToolSpec.spec_functions) == 9
+    assert len(ScavioToolSpec.spec_functions) == 16
     assert all(callable(getattr(ScavioToolSpec, name)) for name in CURATED_TOOLS)
 
 
@@ -358,19 +366,8 @@ def test_reddit_search_signature_has_no_sort_or_type():
 
 
 def test_to_tool_list_exposes_all_functions(spec):
-    tools = spec.to_tool_list()
-    names = {t.metadata.name for t in tools}
-    assert names == {
-        "search",
-        "news",
-        "reddit_search",
-        "youtube_search",
-        "youtube_video",
-        "youtube_transcript",
-        "youtube_comments",
-        "amazon_search",
-        "extract",
-    }
+    names = {t.metadata.name for t in spec.to_tool_list()}
+    assert names == set(CURATED_TOOLS)
 
 
 # --- extract tests ---------------------------------------------------------
